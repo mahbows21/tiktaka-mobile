@@ -1,14 +1,30 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
- */
-
 import { Platform } from 'react-native';
 
+// Your Waymaker custom palette
+const palette = {
+  primary: '#007AFF',
+  success: '#34C759',
+  danger: '#FF3B30',
+  background: '#F0F4F8',
+  white: '#FFFFFF',
+  black: '#000000',
+  folderMini: '#FF4757',
+  folderSmall: '#FFA502',
+  cellDark: '#E3E3E0',
+  cellHighlight: '#FFF7D6',
+  borderGlow: '#FFC107',
+  borderGray: '#888888',
+};
+
+// Expo default boilerplate
 const tintColorLight = '#0a7ea4';
 const tintColorDark = '#fff';
 
 export const Colors = {
+  // This allows you to use Colors.folderMini anywhere in your app
+  ...palette,
+
+  // This keeps Expo's light/dark mode routing intact for standard UI elements
   light: {
     text: '#11181C',
     background: '#fff',
@@ -29,13 +45,9 @@ export const Colors = {
 
 export const Fonts = Platform.select({
   ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
     sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
     serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
     rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
     mono: 'ui-monospace',
   },
   default: {
