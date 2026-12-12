@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Backtalk</title>
+<meta name="claude:search" content="A one-screen reverse audio party game with no ads. One player records a secret phrase, the copycat hears it backwards and imitates it, then the app flips the copy back so everyone guesses. Bright yellow tape-deck look with a waveform display, slow-down and loop, idea lists by category (celebrities, characters, movies, songs, games) and a pop-up score card. Also known as reverse singing or the backwards speech challenge.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#151515);--ink:light-dark(#151515,#f5f2e9);--card:light-dark(#fffdf5,#232323);--soft:light-dark(#f3ecd2,#2e2e2e);--acc:light-dark(#1450ff,#ffd23f);--rec:#ff3b30;--mute:light-dark(#5b5544,#a9a497)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Rubik,system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button,select{cursor:pointer;border:2px solid var(--ink);background:var(--card);border-radius:12px;min-height:44px;padding:6px 12px;font-weight:600}
+button:disabled{opacity:.35;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{max-width:560px;margin:0 auto;min-height:100dvh;padding:10px 12px 14px;display:flex;flex-direction:column;gap:10px}
+header{display:flex;align-items:center;gap:10px}
+h1{font:400 30px/1 Bungee,Rubik,sans-serif;margin:0;flex:1}
+h1 span{display:inline-block;transform:scaleX(-1)}
+#scoreBtn{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.turn{font-weight:600;font-size:15px}
+.turn b{font-weight:800}
+.screen{background:var(--ink);color:var(--bg);border-radius:18px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px}
+.screen .lbl{display:flex;justify-content:space-between;font-size:14px;font-weight:600;opacity:.9}
+#wave{width:100%;height:clamp(80px,16dvh,130px);display:block}
+.meter{height:6px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--rec)}
+</style>
+<div class="app">
+<header>
+  <h1>Back<span>talk</span></h1>
+  <button id="scoreBtn">🏆 Scores</button>
+</header>
+<div class="turn" id="turn"></div>
+<div class="screen">
+  <div class="lbl"><span id="nowLbl">Record a secret phrase to start</span><span id="nowLen"></span></div>
+  <canvas id="wave"></canvas>
+  <div class="meter"><i id="meter"></i></div>
+</div>
+
+<style>
+.pads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pad{background:var(--card);border:3px solid var(--ink);border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:8px;box-shadow:4px 4px 0 var(--ink)}
+.pad h2{margin:0;font-size:13px;font-weight:600;color:var(--mute);line-height:1.2}
+.pad h2 b{display:block;color:var(--ink);font-size:17px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rec{background:var(--rec);color:#fff;border-color:var(--ink)}
+.rec.on{animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(255,59,48,.3)}}
+.play{background:var(--acc);color:light-dark(#fff,#151515)}
+.file{font-size:14px;text-align:center;text-decoration:underline;position:relative;overflow:hidden;padding:4px;cursor:pointer}
+.file input{position:absolute;inset:0;opacity:0;font-size:0;cursor:pointer}
+.opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:inline-flex;border:2px solid var(--ink);border-radius:12px;overflow:hidden;background:var(--card)}
+.seg button{border:0;border-radius:0;min-width:46px;background:transparent;padding:6px 8px}
+.seg button[aria-pressed=true],#loopBtn[aria-pressed=true]{background:var(--ink);color:var(--card)}
+#revealBtn{flex:1;border-style:dashed}
+.ideas{background:var(--card);border:2px solid var(--ink);border-radius:16px;padding:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ideas select{flex:1 1 140px;background:var(--soft)}
+#idea{flex:1 1 100%;font-weight:800;font-size:20px;text-align:center;min-height:1.4em}
+#idea small{font-size:12px;font-weight:600;color:var(--mute);display:block}
+#nextBtn{background:var(--ink);color:var(--bg);font-size:17px;margin-top:auto}
+</style>
+<div class="pads">
+  <div class="pad">
+    <h2>Secret<b data-who="sec"></b></h2>
+    <button class="rec" data-rec="orig">● Record</button>
+    <button class="play" data-play="origRev">▶ Backwards</button>
+  </div>
+  <div class="pad">
+    <h2>Copycat<b data-who="cp"></b></h2>
+    <button class="rec" data-rec="copy">● Record</button>
+    <button class="play" data-play="copyRev">▶ Flipped</button>
+  </div>
+</div>
+<div class="opts">
+  <div class="seg" id="speed" role="group" aria-label="Speed"><button aria-pressed="true" data-r="1">1×</button><button aria-pressed="false" data-r=".75">¾×</button><button aria-pressed="false" data-r=".5">½×</button></div>
+  <button id="loopBtn" aria-pressed="false">↻ Loop</button>
+  <button id="revealBtn" data-play="orig">👀 Reveal</button>
+</div>
+<div class="ideas">
+  <select id="cat" aria-label="Idea category"></select>
+  <button id="ideaBtn">🎲 Idea</button>
+  <div id="idea"></div>
+</div>
+<button id="nextBtn">Next round →</button>
+</div>
+
+<style>
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px;z-index:9}
+.sc{width:min(100%,420px);max-height:90dvh;overflow:auto;background:var(--card);border:3px solid var(--ink);border-radius:22px;padding:16px;box-shadow:6px 6px 0 var(--ink);display:flex;flex-direction:column;gap:12px}
+.sc .top{display:flex;align-items:center}
+.sc h2{font:400 22px/1 Bungee,Rubik,sans-serif;margin:0;flex:1}
+.sc .x{border:0;background:transparent;font-size:24px;min-width:44px}
+.verdict p{margin:0 0 6px;font-weight:600}
+.verdict .row{display:flex;gap:6px}
+.verdict button{flex:1;padding:6px 4px}
+.pl{display:flex;gap:6px;align-items:center;border:2px solid var(--ink);border-radius:12px;padding:4px 4px 4px 10px}
+.pl.on{box-shadow:0 0 0 3px var(--rec)}
+.pl input{flex:1;border:0;background:transparent;font-size:16px;font-weight:600;min-height:40px}
+.pl .s{font:400 22px/1 Bungee,Rubik,sans-serif;min-width:2ch;text-align:right}
+.pl button{border:0;background:transparent;min-width:40px;font-size:20px;padding:0}
+.sc .row2{display:flex;gap:8px}
+.sc .row2 button{flex:1}
+</style>
+<div id="ov" class="hidden">
+  <div class="sc" role="dialog" aria-modal="true" aria-labelledby="scT">
+    <div class="top"><h2 id="scT">Scores</h2><button class="x" id="closeBtn" aria-label="Close">×</button></div>
+    <div class="verdict" id="verdict"><p>How close was <span data-who="cp"></span>?</p>
+      <div class="row"><button data-pts="2">Nailed +2</button><button data-pts="1">Close +1</button><button data-pts="0">Nope</button></div></div>
+    <div id="players" style="display:grid;gap:6px"></div>
+    <div class="row2"><button id="addBtn">+ Player</button><button id="resetBtn">Reset</button></div>
+  </div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CATS={
+"Silly phrases":["Banana pancakes","Where is my other sock","The floor is lava","Pickle juice","Purple monkey dishwasher","Mississippi","Good morning sunshine","Hot potato","Wiggle your toes","Bubble gum","My dog can dance","Chicken nugget","Spaghetti and meatballs","Pizza for breakfast","I am a dinosaur","Brush your teeth","Abracadabra","Do not eat the crayons","Popcorn party","Fuzzy pajamas","Grandma's cookies","Waffles with syrup","Peanut butter","The cat is on the roof","Let's go to the beach","I like big trucks","Tickle monster","Thank you very much","Cheeseburger","See you later alligator","Oh no, the cake fell","Hippopotamus","I need a nap","Easy peasy lemon squeezy"],
+"Musicians":["Taylor Swift","Beyoncé","Ed Sheeran","Billie Eilish","Bruno Mars","Lady Gaga","Elton John","Dolly Parton","Olivia Rodrigo","Harry Styles","Ariana Grande","Justin Bieber","Adele","Drake","Shakira","Michael Jackson","Elvis Presley","The Beatles","Katy Perry","Sabrina Carpenter","Post Malone","Garth Brooks","Snoop Dogg","Rihanna","Bad Bunny","Luke Combs","Kelly Clarkson","Stevie Wonder","Kenny Chesney","Weird Al Yankovic"],
+"Athletes":["LeBron James","Tom Brady","Serena Williams","Simone Biles","Tiger Woods","Patrick Mahomes","Travis Kelce","Caitlin Clark","Shohei Ohtani","Lionel Messi","Cristiano Ronaldo","Michael Jordan","Steph Curry","Wayne Gretzky","Usain Bolt","Muhammad Ali","Babe Ruth","Scottie Scheffler","Rory McIlroy","Aaron Judge","Shaquille O'Neal","Joe Burrow","Venus Williams","Michael Phelps","Tony Hawk","Kobe Bryant","Jack Nicklaus","Arnold Palmer","Derek Jeter","Peyton Manning"],
+"Actors & TV stars":["Dwayne Johnson","Tom Hanks","Jack Black","Ryan Reynolds","Zendaya","Morgan Freeman","Keanu Reeves","Tom Holland","Margot Robbie","Chris Pratt","Kevin Hart","Jim Carrey","Adam Sandler","Melissa McCarthy","Jimmy Fallon","Oprah Winfrey","Gordon Ramsay","MrBeast","Bill Nye","Steve Irwin","Betty White","Robin Williams","Pedro Pascal","Sandra Bullock","Julia Roberts","Danny DeVito","Tom Cruise","Meryl Streep","Arnold Schwarzenegger","Bob Ross"],
+"Cartoon characters":["SpongeBob SquarePants","Patrick Star","Squidward","Mr. Krabs","Mickey Mouse","Bugs Bunny","Daffy Duck","Scooby-Doo","Homer Simpson","Bart Simpson","Peppa Pig","Bluey","Bingo","Dora the Explorer","Garfield","Snoopy","Charlie Brown","Winnie the Pooh","Tigger","Shrek","Donkey","Olaf","Elsa","Buzz Lightyear","Woody","Lightning McQueen","The Minions","Fred Flintstone","Tom and Jerry","Wile E. Coyote","Road Runner","Chase from Paw Patrol"],
+"Movie & TV characters":["Darth Vader","Luke Skywalker","Yoda","Grogu","Harry Potter","Hermione Granger","Gandalf","Spider-Man","Iron Man","Batman","Superman","Wonder Woman","Captain America","The Hulk","Thor","Indiana Jones","Willy Wonka","Mary Poppins","E.T.","Godzilla","King Kong","Jack Sparrow","Forrest Gump","Rocky Balboa","Elmo","Cookie Monster","Big Bird","Kermit the Frog","Miss Piggy","Wednesday Addams","Michael Scott","Dwight Schrute"],
+"Video games":["Mario","Luigi","Princess Peach","Bowser","Yoshi","Donkey Kong","Link","Zelda","Pikachu","Sonic the Hedgehog","Pac-Man","Kirby","Steve from Minecraft","Creeper","Master Chief","Lara Croft","Crash Bandicoot","Tetris","Fortnite","Among Us","Roblox","Angry Birds","Frogger","Mega Man","Mario Kart","Animal Crossing","Space Invaders","Rocket League"],
+"Movies":["Toy Story","Finding Nemo","The Lion King","Frozen","Star Wars","Jurassic Park","Back to the Future","The Wizard of Oz","Ghostbusters","Home Alone","Shrek","Inside Out","Up","Cars","Moana","Encanto","Zootopia","Despicable Me","Titanic","Jaws","Top Gun","The Incredibles","Monsters Inc.","Ratatouille","Kung Fu Panda","The Princess Bride","Elf","Barbie","Wicked","A Minecraft Movie","Coco","The Sandlot","Happy Gilmore","Caddyshack"],
+"TV shows":["The Simpsons","SpongeBob SquarePants","Sesame Street","Friends","The Office","Stranger Things","Bluey","Wheel of Fortune","Jeopardy","Family Feud","The Price Is Right","American Idol","Survivor","Seinfeld","Full House","The Mandalorian","Wednesday","Phineas and Ferb","Gravity Falls","Shark Tank","Ted Lasso","Paw Patrol","Pokémon","Modern Family","Saturday Night Live","Hannah Montana","iCarly","Mister Rogers' Neighborhood","Bob the Builder","Teenage Mutant Ninja Turtles"],
+"Songs":["Happy Birthday","Twinkle Twinkle Little Star","Old MacDonald","Bohemian Rhapsody","Sweet Caroline","Don't Stop Believin'","Shake It Off","Let It Go","Baby Shark","YMCA","Hey Jude","Uptown Funk","Old Town Road","We Will Rock You","Jingle Bells","Take Me Out to the Ball Game","Livin' on a Prayer","Thriller","Single Ladies","Hound Dog","Yellow Submarine","Bad Guy","Achy Breaky Heart","Hakuna Matata","Under the Sea","Who Let the Dogs Out","Macarena","Cha Cha Slide","The Wheels on the Bus","Rudolph the Red-Nosed Reindeer"],
+"Food & brands":["McDonald's","Taco Bell","Doritos","Cheetos","Oreo","Pop-Tarts","Lucky Charms","Froot Loops","Goldfish crackers","Kit Kat","Skittles","Coca-Cola","Dr Pepper","Chick-fil-A","Krispy Kreme","Mountain Dew","Starbucks","Walmart","Target","Netflix","YouTube","Nintendo","LEGO","Play-Doh","Hot Wheels","Nerf","Crayola","Pringles","Jell-O","Twinkies","Nike","Amazon","Google"],
+"Tongue twisters":["Rubber baby buggy bumpers","Toy boat","Red leather, yellow leather","Unique New York","She sells seashells","Peter Piper","Irish wristwatch","Truly rural","Big black bug","Fresh fried fish","Six slippery snails","Fuzzy Wuzzy was a bear","How much wood","Lesser leather never weathered","Eleven benevolent elephants"]
+};
+const ALL='Anything';
+const LBL={orig:'Original',origRev:'Secret, backwards',copy:'Copy',copyRev:'Copy, flipped back'};
+
+/* audio */
+let ctx=null;
+const ac=()=>{if(!ctx)ctx=new(window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();return ctx};
+const buf={orig:null,origRev:null,copy:null,copyRev:null};
+let rate=1,loop=false,shown=null,micOK=null;
+const decode=ab=>new Promise((res,rej)=>{const p=ac().decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)});
+function reverse(b){const o=ac().createBuffer(b.numberOfChannels,b.length,b.sampleRate);for(let ch=0;ch<b.numberOfChannels;ch++){const d=b.getChannelData(ch).slice();d.reverse();o.getChannelData(ch).set(d)}return o}
+function trim(b){
+  const d=b.getChannelData(0),n=d.length,w=Math.floor(b.sampleRate*.02);let peak=0;
+  for(let i=0;i<n;i++){const a=Math.abs(d[i]);if(a>peak)peak=a}
+  const th=Math.max(.015,peak*.08);let s=-1,e=-1;
+  for(let i=0;i<n;i+=w){let m=0;for(let j=i;j<Math.min(n,i+w);j++)m=Math.max(m,Math.abs(d[j]));if(m>th){if(s<0)s=i;e=i+w}}
+  if(s<0)return b;const pad=Math.floor(b.sampleRate*.08);s=Math.max(0,s-pad);e=Math.min(n,e+pad);
+  if(e-s<b.sampleRate*.2)return b;
+  const o=ac().createBuffer(b.numberOfChannels,e-s,b.sampleRate);
+  for(let ch=0;ch<b.numberOfChannels;ch++)o.getChannelData(ch).set(b.getChannelData(ch).subarray(s,e));
+  return o;
+}
+function normalize(b){let p=0;for(let ch=0;ch<b.numberOfChannels;ch++){const d=b.getChannelData(ch);for(let i=0;i<d.length;i++)p=Math.max(p,Math.abs(d[i]))}
+  if(p>0&&p<.9){const g=.9/p;for(let ch=0;ch<b.numberOfChannels;ch++){const d=b.getChannelData(ch);for(let i=0;i<d.length;i++)d[i]*=g}}return b}
+function setBuf(slot,b){
+  b=normalize(trim(b));stop();
+  buf[slot]=b;buf[slot+'Rev']=reverse(b);
+  if(slot==='orig'){buf.copy=null;buf.copyRev=null;show('origRev')}else show('copy');
+  refresh();
+}
+
+/* display */
+function show(slot,prog){
+  shown=slot;$('#nowLbl').textContent=slot?LBL[slot]:'Record a secret phrase to start';
+  $('#nowLen').textContent=slot&&buf[slot]?buf[slot].duration.toFixed(1)+'s':'';draw(prog);
+}
+function draw(prog){
+  const cv=$('#wave'),dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W)return;
+  cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
+  const col=getComputedStyle($('.screen')).color,b=shown&&buf[shown];
+  if(!b){g.fillStyle=col;g.globalAlpha=.3;g.fillRect(0,H/2-1,W,2);return}
+  const d=b.getChannelData(0),bars=Math.floor(W/4),step=d.length/bars;
+  for(let i=0;i<bars;i++){let m=0;const a=Math.floor(i*step),z=Math.floor((i+1)*step);for(let j=a;j<z;j+=4)m=Math.max(m,Math.abs(d[j]));
+    const h=Math.max(2,m*(H-8)),on=prog!=null&&i/bars<=prog;g.fillStyle=on?'#ff3b30':col;g.globalAlpha=on?1:.85;g.fillRect(i*4,(H-h)/2,3,h)}
+}
+const ro=new ResizeObserver(()=>draw());ro.observe($('#wave'));
+
+/* playback */
+let cur=null;
+function stop(){if(!cur)return;try{cur.src.stop()}catch(e){}const b=cur.btn;cur=null;if(b)b.textContent=b.dataset.label;draw()}
+function play(slot,btn){
+  if(cur&&cur.btn===btn){stop();return}
+  stop();const b=buf[slot];if(!b)return;const c=ac();
+  const src=c.createBufferSource();src.buffer=b;src.playbackRate.value=rate;src.loop=loop;src.connect(c.destination);src.start();
+  cur={src,btn,t0:c.currentTime,r:rate,dur:b.duration};btn.textContent='■ Stop';show(slot,0);
+  src.onended=()=>{if(cur&&cur.src===src)stop()};
+  const tick=()=>{if(!cur||cur.src!==src)return;let p=(c.currentTime-cur.t0)*cur.r/cur.dur;p=src.loop?p%1:Math.min(1,p);draw(p);requestAnimationFrame(tick)};tick();
+}
+$$('[data-play]').forEach(b=>{b.dataset.label=b.textContent;b.addEventListener('click',()=>play(b.dataset.play,b))});
+$('#speed').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;rate=+t.dataset.r;
+  $$('#speed button').forEach(x=>x.setAttribute('aria-pressed',x===t));
+  if(cur){const c=ac();cur.t0=c.currentTime-((c.currentTime-cur.t0)*cur.r)/rate;cur.r=rate;cur.src.playbackRate.value=rate}});
+$('#loopBtn').addEventListener('click',()=>{loop=!loop;$('#loopBtn').setAttribute('aria-pressed',loop);if(cur)cur.src.loop=loop});
+
+/* recording */
+let rec=null;
+async function toggleRec(slot,btn){
+  ac();stop();
+  if(rec){rec.mr.stop();return}
+  if(micOK===false){micBlocked();return}
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){micOK=false;micBlocked();return}
+  micOK=true;
+  const mr=new MediaRecorder(stream),chunks=[],c=ac(),an=c.createAnalyser();an.fftSize=512;
+  const sn=c.createMediaStreamSource(stream);sn.connect(an);const data=new Uint8Array(an.fftSize),bar=$('#meter'),t0=performance.now();
+  btn.classList.add('on');rec={mr};$('#nowLbl').textContent='Recording…';
+  const lp=()=>{if(!rec||rec.mr!==mr)return;an.getByteTimeDomainData(data);let m=0;for(const v of data)m=Math.max(m,Math.abs(v-128));
+    bar.style.width=Math.min(100,m/1.1)+'%';const s=(performance.now()-t0)/1000;btn.textContent=`■ ${s.toFixed(1)}s`;$('#nowLen').textContent='';
+    if(s>=15)mr.stop();else requestAnimationFrame(lp)};
+  mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  mr.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());sn.disconnect();bar.style.width='0';btn.classList.remove('on');btn.textContent=btn.dataset.label;rec=null;
+    try{setBuf(slot,await decode(await new Blob(chunks,{type:mr.mimeType}).arrayBuffer()))}catch(e){$('#nowLbl').textContent='Could not read that. Try again.'}};
+  mr.start();lp();
+}
+function micBlocked(){$('#nowLbl').textContent='Mic is blocked here. Open the game from its own web address.'}
+$$('[data-rec]').forEach(b=>{b.dataset.label=b.textContent;b.addEventListener('click',()=>toggleRec(b.dataset.rec,b))});
+
+function refresh(){
+  $('[data-play=origRev]').disabled=!buf.orig;$('[data-rec=copy]').disabled=!buf.orig;
+  $('[data-play=copyRev]').disabled=!buf.copy;$('#revealBtn').disabled=!buf.copy;
+}
+
+/* ideas */
+let cat=ALL;try{const c=localStorage.getItem('backtalk-cat');if(c&&(c===ALL||CATS[c]))cat=c}catch(e){}
+$('#cat').innerHTML=[ALL,...Object.keys(CATS)].map(c=>`<option${c===cat?' selected':''}>${esc(c)}</option>`).join('');
+const used={};
+function pickIdea(){
+  const pool=cat===ALL?Object.entries(CATS).flatMap(([k,v])=>v.map(x=>[k,x])):CATS[cat].map(x=>[cat,x]);
+  const u=used[cat]||(used[cat]=new Set());if(u.size>=pool.length)u.clear();
+  let i;do i=Math.floor(Math.random()*pool.length);while(u.has(i));u.add(i);
+  const[k,x]=pool[i];$('#idea').innerHTML=(cat===ALL?`<small>${esc(k)}</small>`:'')+esc(x);
+}
+$('#cat').addEventListener('change',()=>{cat=$('#cat').value;try{localStorage.setItem('backtalk-cat',cat)}catch(e){}pickIdea()});
+$('#ideaBtn').addEventListener('click',pickIdea);
+
+/* scores */
+let st={players:[{n:'Player 1',s:0},{n:'Player 2',s:0}],t:0,scored:false};
+try{const s=JSON.parse(localStorage.getItem('backtalk-v1'));if(s&&s.players&&s.players.length>=2)st=s}catch(e){}
+const save=()=>{try{localStorage.setItem('backtalk-v1',JSON.stringify(st))}catch(e){}};
+const roles=()=>{const L=st.players.length;return{sec:st.t%L,cp:(st.t+1)%L}};
+function names(){const{sec,cp}=roles();
+  $$('[data-who=sec]').forEach(e=>e.textContent=st.players[sec].n);$$('[data-who=cp]').forEach(e=>e.textContent=st.players[cp].n);
+  $('#turn').textContent=`Round ${st.t+1}`;}
+function renderBoard(){
+  const{cp}=roles();
+  $('#players').innerHTML=st.players.map((p,i)=>`<div class="pl${i===cp?' on':''}"><input value="${esc(p.n)}" data-i="${i}" aria-label="Player name" maxlength="20"><span class="s">${p.s}</span>${st.players.length>2?`<button data-del="${i}" aria-label="Remove player">×</button>`:''}</div>`).join('');
+  $('#verdict').classList.toggle('hidden',!buf.copy||st.scored);names();
+}
+const openSc=()=>{renderBoard();$('#ov').classList.remove('hidden')};
+const closeSc=()=>$('#ov').classList.add('hidden');
+$('#scoreBtn').addEventListener('click',openSc);
+$('#closeBtn').addEventListener('click',closeSc);
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeSc()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSc()});
+$('#players').addEventListener('input',e=>{const i=e.target.dataset.i;if(i==null)return;st.players[i].n=e.target.value||'Player';save();names()});
+$('#players').addEventListener('click',e=>{const d=e.target.dataset.del;if(d==null)return;st.players.splice(+d,1);save();renderBoard()});
+$('#addBtn').addEventListener('click',()=>{st.players.push({n:'Player '+(st.players.length+1),s:0});save();renderBoard()});
+$('#resetBtn').addEventListener('click',()=>{st.players.forEach(p=>p.s=0);st.t=0;st.scored=false;save();renderBoard()});
+$$('#verdict button').forEach(b=>b.addEventListener('click',()=>{if(st.scored)return;st.players[roles().cp].s+=+b.dataset.pts;st.scored=true;save();renderBoard()}));
+$('#revealBtn').addEventListener('click',()=>{if(!st.scored)setTimeout(openSc,Math.min(4000,(buf.orig?buf.orig.duration/rate:0)*1000+400))});
+$('#nextBtn').addEventListener('click',()=>{stop();for(const k in buf)buf[k]=null;st.t++;st.scored=false;save();$('#idea').textContent='';show(null);refresh();names()});
+
+names();refresh();show(null);
+}
+</script>
+</body>
+</html>
