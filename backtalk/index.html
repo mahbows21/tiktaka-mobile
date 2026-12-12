@@ -66,6 +66,7 @@ h1 span{display:inline-block;transform:scaleX(-1)}
 .ideas{background:var(--card);border:2px solid var(--ink);border-radius:16px;padding:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .ideas select{flex:1 1 140px;background:var(--soft)}
 #idea{flex:1 1 100%;font-weight:800;font-size:20px;text-align:center;min-height:1.4em}
+#idea.cov{color:var(--mute);font-size:17px;font-weight:600}
 #idea small{font-size:12px;font-weight:600;color:var(--mute);display:block}
 #nextBtn{background:var(--ink);color:var(--bg);font-size:17px;margin-top:auto}
 </style>
@@ -89,6 +90,7 @@ h1 span{display:inline-block;transform:scaleX(-1)}
 <div class="ideas">
   <select id="cat" aria-label="Idea category"></select>
   <button id="ideaBtn">🎲 Idea</button>
+  <button id="hideBtn" class="hidden">🙈 Hide</button>
   <div id="idea"></div>
 </div>
 <button id="nextBtn">Next round →</button>
@@ -165,7 +167,7 @@ function normalize(b){let p=0;for(let ch=0;ch<b.numberOfChannels;ch++){const d=b
 function setBuf(slot,b){
   b=normalize(trim(b));stop();
   buf[slot]=b;buf[slot+'Rev']=reverse(b);
-  if(slot==='orig'){buf.copy=null;buf.copyRev=null;show('origRev')}else show('copy');
+  if(slot==='orig'){buf.copy=null;buf.copyRev=null;show('origRev');setHidden(true)}else show('copy');
   refresh();
 }
 
@@ -238,8 +240,13 @@ function pickIdea(){
   const pool=cat===ALL?Object.entries(CATS).flatMap(([k,v])=>v.map(x=>[k,x])):CATS[cat].map(x=>[cat,x]);
   const u=used[cat]||(used[cat]=new Set());if(u.size>=pool.length)u.clear();
   let i;do i=Math.floor(Math.random()*pool.length);while(u.has(i));u.add(i);
-  const[k,x]=pool[i];$('#idea').innerHTML=(cat===ALL?`<small>${esc(k)}</small>`:'')+esc(x);
+  const[k,x]=pool[i];ideaHTML=(cat===ALL?`<small>${esc(k)}</small>`:'')+esc(x);setHidden(false);
 }
+let ideaHTML='',ideaHidden=false;
+function setHidden(v){ideaHidden=v&&!!ideaHTML;const el=$('#idea'),b=$('#hideBtn');
+  el.classList.toggle('cov',ideaHidden);el.innerHTML=ideaHidden?'🤫 Idea hidden':ideaHTML;
+  b.classList.toggle('hidden',!ideaHTML);b.textContent=ideaHidden?'👁 Show':'🙈 Hide'}
+$('#hideBtn').addEventListener('click',()=>setHidden(!ideaHidden));
 $('#cat').addEventListener('change',()=>{cat=$('#cat').value;try{localStorage.setItem('backtalk-cat',cat)}catch(e){}pickIdea()});
 $('#ideaBtn').addEventListener('click',pickIdea);
 
@@ -267,8 +274,8 @@ $('#players').addEventListener('click',e=>{const d=e.target.dataset.del;if(d==nu
 $('#addBtn').addEventListener('click',()=>{st.players.push({n:'Player '+(st.players.length+1),s:0});save();renderBoard()});
 $('#resetBtn').addEventListener('click',()=>{st.players.forEach(p=>p.s=0);st.t=0;st.scored=false;save();renderBoard()});
 $$('#verdict button').forEach(b=>b.addEventListener('click',()=>{if(st.scored)return;st.players[roles().cp].s+=+b.dataset.pts;st.scored=true;save();renderBoard()}));
-$('#revealBtn').addEventListener('click',()=>{if(!st.scored)setTimeout(openSc,Math.min(4000,(buf.orig?buf.orig.duration/rate:0)*1000+400))});
-$('#nextBtn').addEventListener('click',()=>{stop();for(const k in buf)buf[k]=null;st.t++;st.scored=false;save();$('#idea').textContent='';show(null);refresh();names()});
+$('#revealBtn').addEventListener('click',()=>{setHidden(false);if(!st.scored)setTimeout(openSc,Math.min(4000,(buf.orig?buf.orig.duration/rate:0)*1000+400))});
+$('#nextBtn').addEventListener('click',()=>{stop();for(const k in buf)buf[k]=null;st.t++;st.scored=false;save();ideaHTML='';setHidden(false);show(null);refresh();names()});
 
 names();refresh();show(null);
 }
